@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loffee POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#3B82F6',
+                        'primary-dark': '#1E40AF',
+                        'secondary': '#6B7280',
+                        'accent': '#10B981'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8fafc;
+        }
+        
+        .receipt-paper {
+            width: 80mm;
+            background: white;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #e2e8f0;
+        }
+        
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            .receipt-print, .receipt-print * {
+                visibility: visible;
+            }
+            .receipt-print {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 80mm !important;
+                margin: 0;
+                padding: 10px;
+                background: white !important;
+                color: black !important;
+            }
+            @page {
+                margin: 0;
+                size: 80mm auto;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b p-4 mb-6">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <div class="w-12 h-12 bg-gradient-to-r from-primary to-primary-dark rounded-full flex items-center justify-center">
+                    <i class="fas fa-coffee text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Loffee POS</h1>
+                    <p class="text-gray-600 text-sm">Point of Sales System</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button onclick="showPendingPayments()" class="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg transition-colors flex items-center gap-2">
+                    <i class="fas fa-credit-card"></i>
+                    <span>Pembayaran</span>
+                    <span id="pendingCount" class="ml-1 px-2 py-1 bg-red-500 text-white text-xs rounded-full hidden">0</span>
+                </button>
+                <div class="text-right text-gray-700">
+                    <p class="text-sm opacity-75">Kasir</p>
+                    <p class="font-semibold">Admin</p>
+                </div>
+                <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                    <i class="fas fa-user text-gray-600"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Product Selection -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-gray-800">
+                            <i class="fas fa-list mr-2"></i>
+                            Daftar Produk
+                        </h2>
+                        <div class="flex space-x-2">
+                            <input 
+                                type="text" 
+                                id="searchProduct"
+                                placeholder="Cari produk..."
+                                class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                            >
+                            <button onclick="loadProducts()" class="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg transition-colors">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Product Grid -->
+                    <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        <!-- Products will be loaded here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart & Checkout -->
+            <div class="space-y-6">
+                <!-- Cart -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">
+                        <i class="fas fa-shopping-cart mr-2"></i>
+                        Keranjang
+                        <span id="cartCount" class="ml-2 px-2 py-1 bg-primary text-white text-xs rounded-full">0</span>
+                    </h3>
+                    
+                    <div id="cartItems" class="space-y-3 max-h-64 overflow-y-auto">
+                        <div class="text-center text-gray-500 py-8">
+                            <i class="fas fa-shopping-cart text-4xl mb-2 opacity-50"></i>
+                            <p>Keranjang masih kosong</p>
+                        </div>
+                    </div>
+                    
+                    <div class="border-t border-gray-200 mt-4 pt-4">
+                        <div class="flex justify-between text-gray-700 mb-2">
+                            <span>Total Item:</span>
+                            <span id="totalItems">0</span>
+                        </div>
+                        <div class="flex justify-between text-gray-900 text-lg font-bold">
+                            <span>Total:</span>
+                            <span id="totalPrice">Rp 0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transaction Settings -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">
+                        <i class="fas fa-cog mr-2"></i>
+                        Detail Transaksi
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-gray-700 text-sm font-medium mb-2">Metode Serving</label>
+                            <select id="metodeServing" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                                <option value="Dine In">Dine In</option>
+                                <option value="Take Away">Take Away</option>
+                                <option value="Delivery">Delivery</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 text-sm font-medium mb-2">No Meja</label>
+                            <input type="text" id="noMeja" placeholder="Masukkan no meja" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 text-sm font-medium mb-2">Metode Bayar</label>
+                            <select id="metodeBayar" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                                <option value="Cash">Cash</option>
+                                <option value="Debit">Debit</option>
+                                <option value="Credit">Credit</option>
+                                <option value="QRIS">QRIS</option>
+                                <option value="Transfer">Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Checkout Button -->
+                <button onclick="processOrder()" id="checkoutBtn" class="w-full bg-gradient-to-r from-primary to-primary-dark hover:from-primary-dark hover:to-blue-800 text-white font-bold py-4 rounded-2xl transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fas fa-cash-register mr-2"></i>
+                    Proses Pesanan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Payments Modal -->
+    <div id="pendingPaymentsModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="relative min-h-screen flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl p-8 max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-credit-card text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-800">Transaksi Belum Bayar</h3>
+                    <p class="text-gray-600">Pilih transaksi untuk menyelesaikan pembayaran</p>
+                </div>
+                
+                <div id="pendingTransactionsList" class="space-y-4 mb-6">
+                    <!-- Pending transactions will be loaded here -->
+                </div>
+                
+                <div class="flex justify-end">
+                    <button onclick="closePendingPayments()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="relative min-h-screen flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl p-8 max-w-md w-full">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-money-bill-wave text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-800">Pembayaran Cash</h3>
+                    <p class="text-gray-600">Total yang harus dibayar</p>
+                </div>
+                
+                <div class="mb-6">
+                    <div class="text-center mb-4">
+                        <span class="text-3xl font-bold text-primary" id="paymentTotal">Rp 0</span>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-gray-700 text-sm font-medium mb-2">Jumlah Bayar</label>
+                            <input type="number" id="paymentAmount" placeholder="0" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-lg text-center">
+                        </div>
+                        
+                        <div id="changeAmount" class="hidden">
+                            <label class="block text-gray-700 text-sm font-medium mb-2">Kembalian</label>
+                            <div class="bg-primary/10 border border-primary/20 rounded-lg p-3 text-center">
+                                <span class="text-2xl font-bold text-primary" id="changeValue">Rp 0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="closePaymentModal()" class="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+                        Batal
+                    </button>
+                    <button onclick="completePayment()" id="completePaymentBtn" class="flex-1 px-4 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        Selesai
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div id="receiptModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+        <div class="relative min-h-screen flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl p-8 max-w-md w-full">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-receipt text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-800">Transaksi Berhasil</h3>
+                    <p class="text-gray-600">Pilih cara mengirim struk</p>
+                </div>
+                
+                <!-- Receipt Preview -->
+                <div id="receiptPreview" class="receipt-paper mx-auto mb-6 p-4 border border-gray-200 text-xs">
+                    <!-- Receipt content will be generated here -->
+                </div>
+                
+                <div class="space-y-3">
+                    <button onclick="printReceipt()" class="w-full px-4 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors">
+                        <i class="fas fa-print mr-2"></i>
+                        Print Struk
+                    </button>
+                    <button onclick="sendWhatsApp()" class="w-full px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                        <i class="fab fa-whatsapp mr-2"></i>
+                        Kirim via WhatsApp
+                    </button>
+                    <button onclick="closeReceiptModal()" class="w-full px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden receipt for printing -->
+    <div id="receiptPrint" class="receipt-print hidden">
+        <!-- Receipt content for printing -->
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+        <div class="relative min-h-screen flex items-center justify-center">
+            <div class="bg-white rounded-2xl p-8 text-center">
+                <div class="animate-spin w-12 h-12 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p class="text-gray-600">Memproses transaksi...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let cart = [];
+        let products = [];
+        let currentTransaction = null;
+        let selectedTransactionForPayment = null;
+        
+        const API_BASE_URL = 'https://api.loffee.id/api';
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProducts();
+            loadPendingPayments();
+            setupEventListeners();
+            
+            // Auto refresh pending payments every 30 seconds
+            setInterval(loadPendingPayments, 30000);
+        });
+
+        function setupEventListeners() {
+            // Search functionality
+            document.getElementById('searchProduct').addEventListener('input', function(e) {
+                filterProducts(e.target.value);
+            });
+
+            // Payment amount input
+            document.getElementById('paymentAmount').addEventListener('input', function(e) {
+                calculateChange();
+            });
+        }
+
+        // Load products from API
+        async function loadProducts() {
+            try {
+                showLoading(true);
+                const response = await fetch(`${API_BASE_URL}/produk`);
+                if (!response.ok) throw new Error('Failed to load products');
+                
+                products = await response.json();
+                renderProducts(products);
+            } catch (error) {
+                console.error('Error loading products:', error);
+                showAlert('Gagal memuat produk. Silakan coba lagi.', 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Load pending payments
+        async function loadPendingPayments() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/transaksi`);
+                if (!response.ok) throw new Error('Failed to load transactions');
+                
+                const transactions = await response.json();
+                const pending = transactions.filter(t => !t.statusbayar && t.metodebayar === 'Cash');
+                
+                // Update pending count
+                const pendingCount = document.getElementById('pendingCount');
+                if (pending.length > 0) {
+                    pendingCount.textContent = pending.length;
+                    pendingCount.classList.remove('hidden');
+                } else {
+                    pendingCount.classList.add('hidden');
+                }
+                
+                return pending;
+            } catch (error) {
+                console.error('Error loading pending payments:', error);
+                return [];
+            }
+        }
+
+        // Show pending payments modal
+        async function showPendingPayments() {
+            const pendingTransactions = await loadPendingPayments();
+            const container = document.getElementById('pendingTransactionsList');
+            
+            if (pendingTransactions.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <i class="fas fa-check-circle text-4xl text-green-500 mb-4"></i>
+                        <p class="text-gray-600">Tidak ada transaksi yang menunggu pembayaran</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = pendingTransactions.map(transaction => `
+                    <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h4 class="font-semibold text-gray-800">Transaksi #${transaction.id.toString().padStart(6, '0')}</h4>
+                                <p class="text-sm text-gray-600">${new Date(transaction.created_at).toLocaleString('id-ID')}</p>
+                                <p class="text-sm text-gray-600">Meja: ${transaction.nomeja} | ${transaction.metodeserving}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xl font-bold text-primary">${formatCurrency(transaction.totalharga)}</p>
+                                <span class="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full">Belum Bayar</span>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-2 mb-3">
+                            ${transaction.produk.map(item => `
+                                <div class="flex justify-between text-sm">
+                                    <span>${item.nama_produk} x${item.qty}</span>
+                                    <span>${formatCurrency(item.qty * item.hargaproduk)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <div class="flex justify-end">
+                            <button onclick="selectTransactionForPayment(${transaction.id})" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors">
+                                <i class="fas fa-credit-card mr-2"></i>
+                                Bayar Sekarang
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            document.getElementById('pendingPaymentsModal').classList.remove('hidden');
+        }
+
+        // Close pending payments modal
+        function closePendingPayments() {
+            document.getElementById('pendingPaymentsModal').classList.add('hidden');
+        }
+
+        // Select transaction for payment
+        async function selectTransactionForPayment(transactionId) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/transaksi/${transactionId}`);
+                if (!response.ok) throw new Error('Failed to load transaction');
+                
+                selectedTransactionForPayment = await response.json();
+                closePendingPayments();
+                showPaymentModalForTransaction(selectedTransactionForPayment);
+            } catch (error) {
+                console.error('Error loading transaction:', error);
+                showAlert('Gagal memuat transaksi', 'error');
+            }
+        }
+
+        // Show payment modal for existing transaction
+        function showPaymentModalForTransaction(transaction) {
+            document.getElementById('paymentTotal').textContent = formatCurrency(transaction.totalharga);
+            document.getElementById('paymentAmount').value = '';
+            document.getElementById('changeAmount').classList.add('hidden');
+            document.getElementById('completePaymentBtn').disabled = true;
+            document.getElementById('paymentModal').classList.remove('hidden');
+        }
+
+        // Render products to grid
+        function renderProducts(productsToRender) {
+            const productGrid = document.getElementById('productGrid');
+            
+            if (productsToRender.length === 0) {
+                productGrid.innerHTML = `
+                    <div class="col-span-full text-center text-gray-500 py-8">
+                        <i class="fas fa-box-open text-4xl mb-2 opacity-50"></i>
+                        <p>Tidak ada produk ditemukan</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            productGrid.innerHTML = productsToRender.map(product => `
+                <div class="bg-white border rounded-xl p-4 hover:shadow-md transition-all duration-300 cursor-pointer transform hover:scale-105" onclick="addToCart(${product.id})">
+                    <div class="aspect-square bg-gradient-to-br from-primary to-primary-dark rounded-lg mb-3 flex items-center justify-center">
+                        ${product.fotoproduk ? 
+                            `<img src="${product.fotoproduk}" alt="${product.namaproduk}" class="w-full h-full object-cover rounded-lg">` :
+                            `<i class="fas fa-coffee text-white text-2xl"></i>`
+                        }
+                    </div>
+                    <h3 class="text-gray-800 font-semibold text-sm mb-1 truncate">${product.namaproduk}</h3>
+                    <p class="text-primary font-bold text-lg">${formatCurrency(product.hargaproduk)}</p>
+                    <p class="text-gray-500 text-xs">Stok: ${product.jmlstok}</p>
+                    <div class="mt-2 text-xs">
+                        <span class="px-2 py-1 bg-gray-100 text-gray-600 rounded-full">${product.jenis_produk}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filter products
+        function filterProducts(searchTerm) {
+            const filtered = products.filter(product => 
+                product.namaproduk.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                product.jenis_produk.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+            renderProducts(filtered);
+        }
+
+        // Add product to cart
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+            
+            if (product.jmlstok <= 0) {
+                showAlert('Stok produk habis!', 'error');
+                return;
+            }
+            
+            const existingItem = cart.find(item => item.id_produk === productId);
+            
+            if (existingItem) {
+                if (existingItem.qty >= product.jmlstok) {
+                    showAlert('Jumlah melebihi stok tersedia!', 'error');
+                    return;
+                }
+                existingItem.qty += 1;
+            } else {
+                cart.push({
+                    id_produk: productId,
+                    nama_produk: product.namaproduk,
+                    qty: 1,
+                    hargaproduk: product.hargaproduk
+                });
+            }
+            
+            renderCart();
+            updateCartSummary();
+        }
+
+        // Remove from cart
+        function removeFromCart(productId) {
+            cart = cart.filter(item => item.id_produk !== productId);
+            renderCart();
+            updateCartSummary();
+        }
+
+        // Update cart item quantity
+        function updateCartQty(productId, newQty) {
+            const product = products.find(p => p.id === productId);
+            const cartItem = cart.find(item => item.id_produk === productId);
+            
+            if (!cartItem || !product) return;
+            
+            if (newQty <= 0) {
+                removeFromCart(productId);
+                return;
+            }
+            
+            if (newQty > product.jmlstok) {
+                showAlert('Jumlah melebihi stok tersedia!', 'error');
+                return;
+            }
+            
+            cartItem.qty = newQty;
+            renderCart();
+            updateCartSummary();
+        }
+
+        // Render cart items
+        function renderCart() {
+            const cartItems = document.getElementById('cartItems');
+            
+            if (cart.length === 0) {
+                cartItems.innerHTML = `
+                    <div class="text-center text-gray-500 py-8">
+                        <i class="fas fa-shopping-cart text-4xl mb-2 opacity-50"></i>
+                        <p>Keranjang masih kosong</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            cartItems.innerHTML = cart.map(item => `
+                <div class="bg-gray-50 border rounded-lg p-3">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="text-gray-800 font-medium text-sm">${item.nama_produk}</h4>
+                        <button onclick="removeFromCart(${item.id_produk})" class="text-red-500 hover:text-red-600">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-primary font-semibold">${formatCurrency(item.hargaproduk)}</span>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="updateCartQty(${item.id_produk}, ${item.qty - 1})" class="w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            <span class="text-gray-800 font-bold w-8 text-center">${item.qty}</span>
+                            <button onclick="updateCartQty(${item.id_produk}, ${item.qty + 1})" class="w-6 h-6 bg-green-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-green-600">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-right mt-1">
+                        <span class="text-gray-600 text-sm">Subtotal: ${formatCurrency(item.qty * item.hargaproduk)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Update cart summary
+        function updateCartSummary() {
+            const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+            const totalPrice = cart.reduce((sum, item) => sum + (item.qty * item.hargaproduk), 0);
+            
+            document.getElementById('cartCount').textContent = totalItems;
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalPrice').textContent = formatCurrency(totalPrice);
+            
+            // Enable/disable checkout button
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            checkoutBtn.disabled = cart.length === 0;
+        }
+
+        // Process order
+        async function processOrder() {
+            if (cart.length === 0) {
+                showAlert('Keranjang masih kosong!', 'error');
+                return;
+            }
+            
+            const metodeBayar = document.getElementById('metodeBayar').value;
+            
+            if (metodeBayar === 'Cash') {
+                // For cash payment, create transaction first then show payment modal
+                createTransaction();
+            } else {
+                // For non-cash payment, complete the transaction immediately
+                completeTransaction();
+            }
+        }
+
+        // Create transaction
+        async function createTransaction() {
+            try {
+                showLoading(true);
+                
+                const transactionData = {
+                    produk_items: cart.map(item => ({
+                        id_produk: item.id_produk,
+                        qty: item.qty
+                    })),
+                    metodeserving: document.getElementById('metodeServing').value,
+                    nomeja: document.getElementById('noMeja').value || 'N/A',
+                    metodebayar: document.getElementById('metodeBayar').value,
+                    id_pembayaran: null
+                };
+                
+                const response = await fetch(`${API_BASE_URL}/transaksi`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(transactionData)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to create transaction');
+                }
+                
+                currentTransaction = await response.json();
+                
+                if (transactionData.metodebayar === 'Cash') {
+                    showPaymentModal();
+                } else {
+                    showReceiptModal();
+                }
+                
+                // Clear cart
+                cart = [];
+                renderCart();
+                updateCartSummary();
+                
+                // Reload products to update stock
+                await loadProducts();
+                
+            } catch (error) {
+                console.error('Error creating transaction:', error);
+                showAlert(error.message || 'Gagal membuat transaksi. Silakan coba lagi.', 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Complete transaction (for non-cash payments)
+        async function completeTransaction() {
+            try {
+                showLoading(true);
+                
+                const transactionData = {
+                    produk_items: cart.map(item => ({
+                        id_produk: item.id_produk,
+                        qty: item.qty
+                    })),
+                    metodeserving: document.getElementById('metodeServing').value,
+                    nomeja: document.getElementById('noMeja').value || 'N/A',
+                    metodebayar: document.getElementById('metodeBayar').value,
+                    id_pembayaran: Date.now().toString() // Generate unique payment ID
+                };
+                
+                const response = await fetch(`${API_BASE_URL}/transaksi`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(transactionData)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to create transaction');
+                }
+                
+                currentTransaction = await response.json();
+                
+                // Update transaction status to paid
+                const updateResponse = await fetch(`${API_BASE_URL}/transaksi/${currentTransaction.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        statusbayar: true
+                    })
+                });
+                
+                if (!updateResponse.ok) {
+                    throw new Error('Failed to update payment status');
+                }
+                
+                currentTransaction = await updateResponse.json();
+                showReceiptModal();
+                
+                // Clear cart
+                cart = [];
+                renderCart();
+                updateCartSummary();
+                
+                // Reload products to update stock
+                await loadProducts();
+                
+            } catch (error) {
+                console.error('Error completing transaction:', error);
+                showAlert(error.message || 'Gagal menyelesaikan transaksi. Silakan coba lagi.', 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Show payment modal
+        function showPaymentModal() {
+            const total = currentTransaction ? 
+                currentTransaction.totalharga : 
+                cart.reduce((sum, item) => sum + (item.qty * item.hargaproduk), 0);
+            
+            document.getElementById('paymentTotal').textContent = formatCurrency(total);
+            document.getElementById('paymentAmount').value = '';
+            document.getElementById('changeAmount').classList.add('hidden');
+            document.getElementById('completePaymentBtn').disabled = true;
+            document.getElementById('paymentModal').classList.remove('hidden');
+        }
+
+        // Close payment modal
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+            selectedTransactionForPayment = null;
+        }
+
+        // Calculate change
+        function calculateChange() {
+            const paymentAmount = parseFloat(document.getElementById('paymentAmount').value) || 0;
+            const total = selectedTransactionForPayment ? 
+                selectedTransactionForPayment.totalharga : 
+                (currentTransaction ? currentTransaction.totalharga : 0);
+            
+            const change = paymentAmount - total;
+            const changeAmountDiv = document.getElementById('changeAmount');
+            const changeValue = document.getElementById('changeValue');
+            const completeBtn = document.getElementById('completePaymentBtn');
+            
+            if (paymentAmount >= total && paymentAmount > 0) {
+                changeAmountDiv.classList.remove('hidden');
+                changeValue.textContent = formatCurrency(change);
+                completeBtn.disabled = false;
+            } else {
+                changeAmountDiv.classList.add('hidden');
+                completeBtn.disabled = true;
+            }
+        }
+
+        // Complete payment
+        async function completePayment() {
+            try {
+                showLoading(true);
+                
+                const transactionId = selectedTransactionForPayment ? 
+                    selectedTransactionForPayment.id : 
+                    currentTransaction.id;
+                
+                const paymentAmount = parseFloat(document.getElementById('paymentAmount').value);
+                
+                const response = await fetch(`${API_BASE_URL}/transaksi/${transactionId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        statusbayar: true,
+                        id_pembayaran: Date.now().toString()
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to complete payment');
+                }
+                
+                const updatedTransaction = await response.json();
+                
+                // Add payment amount to transaction data for receipt
+                updatedTransaction.jumlahbayar = paymentAmount;
+                currentTransaction = updatedTransaction;
+                
+                closePaymentModal();
+                showReceiptModal();
+                
+                // Reload pending payments
+                await loadPendingPayments();
+                
+            } catch (error) {
+                console.error('Error completing payment:', error);
+                showAlert(error.message || 'Gagal menyelesaikan pembayaran. Silakan coba lagi.', 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Show receipt modal
+        function showReceiptModal() {
+            generateReceipt();
+            document.getElementById('receiptModal').classList.remove('hidden');
+        }
+
+        // Close receipt modal
+        function closeReceiptModal() {
+            document.getElementById('receiptModal').classList.add('hidden');
+            currentTransaction = null;
+        }
+
+        // Generate receipt
+        function generateReceipt() {
+            if (!currentTransaction) return;
+            
+            const now = new Date();
+            const receiptContent = `
+                <div class="text-center mb-3">
+                    <h3 class="font-bold text-lg">LOFFEE COFFEE SHOP</h3>
+                    <p class="text-xs">Jl. Contoh No. 123, Jakarta</p>
+                    <p class="text-xs">Telp: (021) 123-4567</p>
+                </div>
+                
+                <div class="border-t border-b border-gray-400 py-2 mb-3">
+                    <div class="flex justify-between text-xs">
+                        <span>No. Transaksi</span>
+                        <span>#${currentTransaction.id.toString().padStart(6, '0')}</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Tanggal</span>
+                        <span>${now.toLocaleDateString('id-ID')}</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Waktu</span>
+                        <span>${now.toLocaleTimeString('id-ID')}</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Kasir</span>
+                        <span>Admin</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Meja</span>
+                        <span>${currentTransaction.nomeja}</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Serving</span>
+                        <span>${currentTransaction.metodeserving}</span>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    ${currentTransaction.produk.map(item => `
+                        <div class="flex justify-between text-xs mb-1">
+                            <div class="flex-1">
+                                <div>${item.nama_produk}</div>
+                                <div class="text-gray-600">${item.qty} x ${formatCurrency(item.hargaproduk)}</div>
+                            </div>
+                            <div class="text-right">
+                                ${formatCurrency(item.qty * item.hargaproduk)}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                
+                <div class="border-t border-gray-400 pt-2 mb-3">
+                    <div class="flex justify-between text-xs">
+                        <span>Total Item</span>
+                        <span>${currentTransaction.produk.reduce((sum, item) => sum + item.qty, 0)}</span>
+                    </div>
+                    <div class="flex justify-between text-xs font-bold">
+                        <span>TOTAL</span>
+                        <span>${formatCurrency(currentTransaction.totalharga)}</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span>Bayar (${currentTransaction.metodebayar})</span>
+                        <span>${formatCurrency(currentTransaction.jumlahbayar || currentTransaction.totalharga)}</span>
+                    </div>
+                    ${currentTransaction.metodebayar === 'Cash' && currentTransaction.jumlahbayar ? `
+                        <div class="flex justify-between text-xs">
+                            <span>Kembalian</span>
+                            <span>${formatCurrency(currentTransaction.jumlahbayar - currentTransaction.totalharga)}</span>
+                        </div>
+                    ` : ''}
+                </div>
+                
+                <div class="text-center text-xs border-t border-gray-400 pt-2">
+                    <p>Terima kasih atas kunjungan Anda!</p>
+                    <p>Selamat menikmati!</p>
+                </div>
+            `;
+            
+            document.getElementById('receiptPreview').innerHTML = receiptContent;
+            document.getElementById('receiptPrint').innerHTML = receiptContent;
+        }
+
+        // Print receipt
+        function printReceipt() {
+            window.print();
+        }
+
+        // Send receipt via WhatsApp
+        function sendWhatsApp() {
+            const phoneNumber = prompt('Masukkan nomor WhatsApp (contoh: 6281234567890):');
+            if (!phoneNumber) return;
+            
+            let message = `*STRUK PEMBAYARAN*\n`;
+            message += `*LOFFEE COFFEE SHOP*\n`;
+            message += `Jl. Contoh No. 123, Jakarta\n`;
+            message += `Telp: (021) 123-4567\n\n`;
+            
+            message += `No. Transaksi: #${currentTransaction.id.toString().padStart(6, '0')}\n`;
+            message += `Tanggal: ${new Date().toLocaleDateString('id-ID')}\n`;
+            message += `Waktu: ${new Date().toLocaleTimeString('id-ID')}\n`;
+            message += `Meja: ${currentTransaction.nomeja}\n`;
+            message += `Serving: ${currentTransaction.metodeserving}\n\n`;
+            
+            message += `*DETAIL PESANAN:*\n`;
+            currentTransaction.produk.forEach(item => {
+                message += `${item.nama_produk}\n`;
+                message += `${item.qty} x ${formatCurrency(item.hargaproduk)} = ${formatCurrency(item.qty * item.hargaproduk)}\n`;
+            });
+            
+            message += `\n*TOTAL: ${formatCurrency(currentTransaction.totalharga)}*\n`;
+            message += `Bayar (${currentTransaction.metodebayar}): ${formatCurrency(currentTransaction.jumlahbayar || currentTransaction.totalharga)}\n`;
+            
+            if (currentTransaction.metodebayar === 'Cash' && currentTransaction.jumlahbayar) {
+                message += `Kembalian: ${formatCurrency(currentTransaction.jumlahbayar - currentTransaction.totalharga)}\n`;
+            }
+            
+            message += `\nTerima kasih atas kunjungan Anda!\nSelamat menikmati! ☕`;
+            
+            const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+            window.open(whatsappUrl, '_blank');
+        }
+
+        // Utility functions
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0
+            }).format(amount);
+        }
+
+        function showLoading(show) {
+            const overlay = document.getElementById('loadingOverlay');
+            if (show) {
+                overlay.classList.remove('hidden');
+            } else {
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function showAlert(message, type = 'info') {
+            // Create alert element
+            const alert = document.createElement('div');
+            alert.className = `fixed top-4 right-4 z-50 p-4 rounded-lg shadow-lg transform transition-all duration-300 ${
+                type === 'error' ? 'bg-red-500 text-white' : 
+                type === 'success' ? 'bg-green-500 text-white' : 
+                'bg-blue-500 text-white'
+            }`;
+            alert.innerHTML = `
+                <div class="flex items-center">
+                    <i class="fas ${
+                        type === 'error' ? 'fa-exclamation-triangle' : 
+                        type === 'success' ? 'fa-check-circle' : 
+                        'fa-info-circle'
+                    } mr-2"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            document.body.appendChild(alert);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                alert.remove();
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
